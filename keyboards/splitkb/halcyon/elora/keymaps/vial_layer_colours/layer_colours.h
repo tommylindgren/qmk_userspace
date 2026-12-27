@@ -19,14 +19,14 @@
 #define LC_OFF_SLOT 14
 
 enum lc_sub_id {
-    LC_INFO         = 0x00,
-    LC_READ_PALETTE = 0x01,
+    LC_INFO          = 0x00,
+    LC_READ_PALETTE  = 0x01,
     LC_WRITE_PALETTE = 0x02,
-    LC_READ_TABLE   = 0x03,
-    LC_WRITE_TABLE  = 0x04,
-    LC_ENABLE       = 0x05,
-    LC_READ_MAP     = 0x06, // the LED of each matrix position in one row
-    LC_READ_FLAGS   = 0x07, // each LED's flags: which are underglow
+    LC_READ_TABLE    = 0x03,
+    LC_WRITE_TABLE   = 0x04,
+    LC_ENABLE        = 0x05,
+    LC_READ_MAP      = 0x06, // the LED of each matrix position in one row
+    LC_READ_FLAGS    = 0x07, // each LED's flags: which are underglow
 };
 
 enum lc_status {

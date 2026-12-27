@@ -34,10 +34,12 @@ static uint8_t lc_table[LC_LAYER_COUNT][LC_LED_COUNT]; // palette index per LED,
 static bool    lc_enabled = false;
 
 // The default palette: sixteen colours, slot 14 dark (LC_OFF_SLOT); Nazg changes them.
+// clang-format off
 static const uint8_t lc_default_palette[LC_PALETTE_SIZE][3] = {
-    {21, 255, 255}, {85, 255, 255}, {0, 0, 255},    {38, 255, 255},  {128, 200, 255}, {170, 255, 255}, {213, 255, 255}, {150, 150, 255},
+    {21, 255, 255},  {85, 255, 255}, {0, 0, 255},     {38, 255, 255}, {128, 200, 255}, {170, 255, 255}, {213, 255, 255}, {150, 150, 255},
     {190, 255, 255}, {200, 60, 255}, {205, 150, 255}, {0, 255, 255},  {28, 255, 230},  {160, 120, 255}, {0, 0, 0},       {0, 0, 0},
 };
+// clang-format on
 
 // ---- storing ------------------------------------------------------------------------------
 
@@ -61,8 +63,8 @@ static void lc_load(void) {
     eeprom_read_block(lc_palette, (void *)LC_ADDR_PALETTE, sizeof(lc_palette));
     for (uint8_t layer = 0; layer < LC_LAYER_COUNT; layer++) {
         for (uint8_t b = 0; b < LC_ROW_BYTES; b++) {
-            uint8_t v                = eeprom_read_byte((uint8_t *)(LC_ADDR_TABLE + layer * LC_ROW_BYTES + b));
-            lc_table[layer][b * 2]   = v & 0x0F;
+            uint8_t v              = eeprom_read_byte((uint8_t *)(LC_ADDR_TABLE + layer * LC_ROW_BYTES + b));
+            lc_table[layer][b * 2] = v & 0x0F;
             if (b * 2 + 1 < LC_LED_COUNT) lc_table[layer][b * 2 + 1] = v >> 4;
         }
     }
@@ -81,7 +83,8 @@ static void lc_init(void) {
     memset(lc_table, LC_OFF_SLOT, sizeof(lc_table));
     lc_enabled = false;
     lc_store_palette(0, LC_PALETTE_SIZE);
-    for (uint8_t layer = 0; layer < LC_LAYER_COUNT; layer++) lc_store_table(layer, 0, LC_LED_COUNT);
+    for (uint8_t layer = 0; layer < LC_LAYER_COUNT; layer++)
+        lc_store_table(layer, 0, LC_LED_COUNT);
     lc_store_enabled();
     eeprom_update_byte((uint8_t *)LC_ADDR_MAGIC, 'L');
     eeprom_update_byte((uint8_t *)(LC_ADDR_MAGIC + 1), 'C');
@@ -221,7 +224,7 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
                 break;
             }
             lc_apply_enabled(req[2] == 1);
-            data[3] = lc_enabled ? 1 : 0;
+            data[3]      = lc_enabled ? 1 : 0;
             uint8_t m[2] = {LC_SYNC_ENABLE, lc_enabled ? 1 : 0};
             if (is_keyboard_master() && is_transport_connected()) lc_send(m, 2);
             break;
@@ -234,7 +237,8 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
             }
             data[3] = row;
             data[4] = MATRIX_COLS;
-            for (uint8_t col = 0; col < MATRIX_COLS; col++) data[5 + col] = g_led_config.matrix_co[row][col];
+            for (uint8_t col = 0; col < MATRIX_COLS; col++)
+                data[5 + col] = g_led_config.matrix_co[row][col];
             break;
         }
         case LC_READ_FLAGS: { // [first][count] -> [first][count][flags ...]
@@ -245,7 +249,8 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
             }
             data[3] = first;
             data[4] = count;
-            for (uint8_t i = 0; i < count; i++) data[5 + i] = g_led_config.flags[first + i];
+            for (uint8_t i = 0; i < count; i++)
+                data[5 + i] = g_led_config.flags[first + i];
             break;
         }
         default:
@@ -259,7 +264,7 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
 #define LC_CHUNKS_PER_LAYER ((LC_LED_COUNT + LC_MAX_TABLE_LEDS - 1) / LC_MAX_TABLE_LEDS)
 #define LC_RESYNC_STEPS (2 + 1 + LC_LAYER_COUNT * LC_CHUNKS_PER_LAYER)
 
-static uint8_t lc_resync_step = LC_RESYNC_STEPS; // nothing to send until the halves meet
+static uint8_t lc_resync_step   = LC_RESYNC_STEPS; // nothing to send until the halves meet
 static bool    lc_was_connected = false;
 
 void housekeeping_task_user(void) {
@@ -271,7 +276,7 @@ void housekeeping_task_user(void) {
 
     bool ok;
     if (lc_resync_step < 2) {
-        uint8_t start = lc_resync_step * LC_MAX_PALETTE_ENTRIES;
+        uint8_t start                             = lc_resync_step * LC_MAX_PALETTE_ENTRIES;
         uint8_t m[3 + LC_MAX_PALETTE_ENTRIES * 3] = {LC_SYNC_PALETTE, start, LC_MAX_PALETTE_ENTRIES};
         memcpy(m + 3, &lc_palette[start][0], LC_MAX_PALETTE_ENTRIES * 3);
         ok = lc_send(m, sizeof(m));
@@ -279,10 +284,10 @@ void housekeeping_task_user(void) {
         uint8_t m[2] = {LC_SYNC_ENABLE, lc_enabled ? 1 : 0};
         ok           = lc_send(m, 2);
     } else {
-        uint8_t n     = lc_resync_step - 3;
-        uint8_t layer = n / LC_CHUNKS_PER_LAYER;
-        uint8_t first = (n % LC_CHUNKS_PER_LAYER) * LC_MAX_TABLE_LEDS;
-        uint8_t count = LC_LED_COUNT - first < LC_MAX_TABLE_LEDS ? LC_LED_COUNT - first : LC_MAX_TABLE_LEDS;
+        uint8_t n                        = lc_resync_step - 3;
+        uint8_t layer                    = n / LC_CHUNKS_PER_LAYER;
+        uint8_t first                    = (n % LC_CHUNKS_PER_LAYER) * LC_MAX_TABLE_LEDS;
+        uint8_t count                    = LC_LED_COUNT - first < LC_MAX_TABLE_LEDS ? LC_LED_COUNT - first : LC_MAX_TABLE_LEDS;
         uint8_t m[4 + LC_MAX_TABLE_LEDS] = {LC_SYNC_TABLE, layer, first, count};
         memcpy(m + 4, &lc_table[layer][first], count);
         ok = lc_send(m, 4 + count);
@@ -305,7 +310,7 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     if (layer >= LC_LAYER_COUNT) return true;
     uint16_t brightness = rgb_matrix_get_val();
     for (uint8_t i = led_min; i < led_max && i < LC_LED_COUNT; i++) {
-        const uint8_t *c = lc_palette[lc_table[layer][i] & 0x0F];
+        const uint8_t *c   = lc_palette[lc_table[layer][i] & 0x0F];
         HSV            hsv = {c[0], c[1], (uint8_t)((uint16_t)c[2] * brightness / 255)};
         RGB            rgb = hsv_to_rgb(hsv);
         rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
