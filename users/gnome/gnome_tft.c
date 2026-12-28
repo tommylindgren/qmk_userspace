@@ -50,7 +50,7 @@ static const uint16_t ink_col[INK_COUNT] = {
     [INK_BUCKLE] = C(255, 212, 66),   [INK_BEARD] = C(250, 250, 254),    [INK_FACE] = C(250, 208, 178), [INK_NOSE] = C(238, 150, 130),     [INK_EYE] = C(24, 24, 34),
     [INK_MOUTH] = C(186, 194, 212),   [INK_HAT] = C(212, 34, 46),        [INK_BAND] = C(255, 204, 64),  [INK_SLEEVE] = C(52, 100, 198),     [INK_ARMEDGE] = C(28, 58, 132),
     [INK_MITTEN] = C(250, 250, 255),  [INK_LANTERN] = C(206, 144, 44),   [INK_LANTERN_GLASS] = C(70, 48, 26), [INK_FLAME] = C(255, 232, 120), [INK_EXCLAIM] = C(255, 232, 80),
-    [INK_Z] = C(190, 212, 255),       [INK_BALL] = C(214, 232, 255),
+    [INK_Z] = C(190, 212, 255),       [INK_BALL] = C(214, 232, 255), [INK_STAR] = C(255, 226, 80), [INK_ANGER] = C(255, 66, 56),
 };
 
 // ---- drawing into a rectangle ---------------------------------------------------------------------------
@@ -233,7 +233,7 @@ static void draw_world(void) {
 
 // ---- the present -----------------------------------------------------------------------------------------
 
-#define GIFT_X 104
+#define GIFT_X GNOME_TFT_GIFT_X
 
 static int gift_bottom(const gnome_tft_t *t) { // the box's last row
     return GNOME_TFT_GROUND - (int)(t->gift_h >> 4);
@@ -419,6 +419,7 @@ void gnome_tft_init(gnome_tft_t *t) {
     t->gift_v      = 0;
     t->gift_ms     = 0;
     t->last_layer  = 0;
+    t->last_anim   = 0;
     t->last_flags  = 0;
     t->first       = true;
     t->gift_dirty  = false;
@@ -434,6 +435,11 @@ void gnome_tft_init(gnome_tft_t *t) {
 
 void gnome_tft_step(gnome_tft_t *t, const gnome_state_t *s, uint16_t dt) {
     int l = s->layer > 7 ? 7 : s->layer;
+    if (s->anim == GNOME_ANGRY && t->last_anim != GNOME_ANGRY && t->gift_state == GIFT_FALL) {
+        t->gift_v = -(t->gift_v * 6 / 10); // the present lands on his head and bounces off it
+        t->gift_dirty = true;
+    }
+    t->last_anim = s->anim;
     if (t->first) {
         t->last_layer = (uint8_t)l;
         t->last_flags = s->flags;

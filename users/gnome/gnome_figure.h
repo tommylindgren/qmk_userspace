@@ -35,6 +35,8 @@ enum gnome_ink {
     INK_EXCLAIM,    // the "!" of a gnome woken up
     INK_Z,          // a z of his sleep
     INK_BALL,       // a snowball he juggles
+    INK_STAR,       // a star that circles his head when he has been hit
+    INK_ANGER,      // the mark of anger above him
     INK_COUNT
 };
 

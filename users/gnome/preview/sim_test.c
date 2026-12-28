@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include "gnome.h"
 
-static const char *names[] = {"WALK", "RUN", "WAVE", "SLEEP", "STARTLE", "JUMP", "TIP", "BOW", "DANCE", "CHEER", "YAWN", "LOOK", "JUGGLE"};
+static const char *names[] = {"WALK", "RUN", "WAVE", "SLEEP", "STARTLE", "JUMP", "TIP", "BOW", "DANCE", "CHEER", "YAWN", "LOOK", "JUGGLE", "ANGRY"};
 
 int main(void) {
     gnome_sim_t g;

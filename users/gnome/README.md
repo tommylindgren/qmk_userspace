@@ -8,7 +8,7 @@ screen, and back. He reacts to what you do:
 | nothing | walks; in the middle of a screen he makes a gesture: waves, tips his hat, bows, dances, cheers with a hop, yawns and stretches, turns to look the other way and back, or juggles three snowballs (one after the other, in an order that jumps about) |
 | type | runs, the harder the faster |
 | turn an encoder | jumps |
-| change layer | stops and waves; the layer (0 to 7) is on a sign at the top |
+| change layer | stops and waves; the layer (0 to 7) is on a sign at the top. On a colour screen a present drops for it: if he stands where it lands it hits his head, the hat is knocked over his eyes, stars circle it, and then he is furious: a shaken fist, a stamping foot, a shout and a red mark of anger |
 | hold Shift / Ctrl / Alt / GUI | the letters S C A G at the top light up |
 | Caps Lock | he carries a lit lantern |
 | stop for 30 seconds | lies down and sleeps (where somebody can see him); a key wakes him with a "!" |

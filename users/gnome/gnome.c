@@ -146,7 +146,7 @@ static const uint8_t ink_kind[INK_COUNT] = {
     [INK_BUCKLE] = K_CARVE, [INK_BEARD] = K_LIT,   [INK_FACE] = K_LIT,           [INK_NOSE] = K_LIT,     [INK_EYE] = K_CARVE,
     [INK_MOUTH] = K_CARVE, [INK_HAT] = K_LIT,      [INK_BAND] = K_CARVE,         [INK_SLEEVE] = K_LIT,   [INK_ARMEDGE] = K_CARVE,
     [INK_MITTEN] = K_LIT,  [INK_LANTERN] = K_LIT,  [INK_LANTERN_GLASS] = K_CARVE, [INK_FLAME] = K_LIT,   [INK_EXCLAIM] = K_LIT,
-    [INK_Z] = K_Z,         [INK_BALL] = K_LIT,
+    [INK_Z] = K_Z,         [INK_BALL] = K_LIT, [INK_STAR] = K_LIT, [INK_ANGER] = K_LIT,
 };
 
 static void fig_put_bit(int x, int y, uint8_t ink, int pass) {
@@ -205,6 +205,8 @@ static void sim_reset(gnome_sim_t *g, int start_x) {
     g->gesture_idx = 0;
     g->gesture_ms  = 0;
     g->look_flips  = 0;
+    g->gift_x      = -1;
+    g->hit_ms      = 0;
 }
 
 void gnome_sim_init(gnome_sim_t *g) {
@@ -223,6 +225,10 @@ void gnome_sim_init_single(gnome_sim_t *g, int screen_w, int turn_margin, int sl
     g->turn_margin  = (int16_t)turn_margin;
     g->sleep_margin = (int16_t)sleep_margin;
     g->screens      = 1;
+}
+
+void gnome_sim_set_gift(gnome_sim_t *g, int art_x) {
+    g->gift_x = (int16_t)art_x;
 }
 
 void gnome_sim_key(gnome_sim_t *g, bool encoder) {
@@ -270,8 +276,32 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
     if (layer != g->last_layer) {
         g->last_layer = layer;
         g->idle_ms    = 0;
-        if (g->s.anim == GNOME_SLEEP) { g->s.anim = GNOME_STARTLE; g->timer_ms = 700; }
+        // a present drops for every layer above the first, and lands 320 ms later: on his head if he is about there by then
+        bool hit = false;
+        if (layer > 0 && g->gift_x >= 0) {
+            int fx = g->s.x;
+            if (g->s.anim == GNOME_WALK || g->s.anim == GNOME_RUN) fx += (g->s.dir ? -1 : 1) * (WALK_PX_PER_S + (int)(g->heat / 7)) * 320 / 1000;
+            int d = fx - g->gift_x;
+            hit   = (d < 0 ? -d : d) <= 7;
+        }
+        g->hit_ms = hit ? 320 : 0;
+        if (hit) { /* he goes on with what he does until it lands */ }
+        else if (g->s.anim == GNOME_SLEEP) { g->s.anim = GNOME_STARTLE; g->timer_ms = 700; }
         else if (g->s.anim != GNOME_JUMP) { g->s.anim = GNOME_WAVE; g->timer_ms = 1300; }
+    }
+    if (g->hit_ms) { // the present lands on him: stars, then a shaken fist
+        if (g->hit_ms <= dt) {
+            g->hit_ms     = 0;
+            g->s.anim     = GNOME_ANGRY;
+            g->timer_ms   = 3000;
+            g->gesture_ms = 3000;
+            g->s.frame    = 0;
+            g->frame_ms   = 0;
+            g->s.height   = 0;
+            g->look_flips = 0;
+        } else {
+            g->hit_ms = (uint16_t)(g->hit_ms - dt);
+        }
     }
 
     // the animation clock: fast when running
@@ -293,7 +323,8 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
         case GNOME_CHEER:
         case GNOME_YAWN:
         case GNOME_LOOK:
-        case GNOME_JUGGLE: {
+        case GNOME_JUGGLE:
+        case GNOME_ANGRY: {
             bool     stop    = false;
             uint16_t elapsed = (uint16_t)(g->gesture_ms - g->timer_ms);
             if (g->s.anim == GNOME_JUMP) {

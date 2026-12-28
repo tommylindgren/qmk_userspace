@@ -55,6 +55,7 @@ bool display_module_housekeeping_task_user(bool second_display) {
     if (!started) {
         started = true;
         gnome_sim_init_single(&sim, GNOME_TFT_ART_W, 22, 14); // one screen: he walks out of it and back, over to nothing
+        gnome_sim_set_gift(&sim, GNOME_TFT_GIFT_X / GNOME_TFT_SCALE); // a present that drops where he stands lands on his head
         memset(&shown, 0, sizeof(shown));
         transaction_register_rpc(GNOME_SYNC, sync_handler);
 #ifdef HLC_TFT_DISPLAY

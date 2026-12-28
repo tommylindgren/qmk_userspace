@@ -19,6 +19,7 @@
 #define GNOME_TFT_SCALE 3                              // one pixel of the gnome is 3 x 3 pixels of the screen
 #define GNOME_TFT_ART_W (GNOME_TFT_W / GNOME_TFT_SCALE) // the screen is 45 gnome pixels wide: his world when it is the only screen
 #define GNOME_TFT_GROUND 204                           // the snow's top edge, where his feet are
+#define GNOME_TFT_GIFT_X 104                           // where a present lands (its middle, in screen pixels)
 #define GNOME_TFT_MAX_PIXELS 8192                      // the largest rectangle gnome_tft_dirty hands out
 
 typedef struct {
@@ -36,6 +37,7 @@ typedef struct {
     uint16_t gift_ms; // time in the state
     // what changed since the last frame, so what has to be drawn again
     uint8_t      last_layer;
+    uint8_t      last_anim;
     uint8_t      last_flags;
     bool         first;
     bool         gift_dirty, badge_dirty, mods_dirty, locks_dirty;

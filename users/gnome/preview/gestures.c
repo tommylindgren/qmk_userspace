@@ -22,6 +22,7 @@ int main(int argc, char **argv) {
         {"yawn", GNOME_YAWN, {0, 2, 4, 6, 8}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
         {"look", GNOME_LOOK, {0, 1, 2, 3, 4}, {0, 0, 0, 0, 0}, {0, 1, 1, 0, 0}},
         {"juggle", GNOME_JUGGLE, {0, 1, 2, 3, 4}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
+        {"angry", GNOME_ANGRY, {0, 1, 4, 5, 8}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}},
     };
     gnome_tft_t t;
     for (unsigned i = 0; i < sizeof(g) / sizeof(g[0]); i++)

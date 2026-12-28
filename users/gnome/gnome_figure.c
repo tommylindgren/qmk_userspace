@@ -75,7 +75,7 @@ static void draw_standing(const pose_t *p0, const gnome_state_t *s, int phase, b
     int  bhx = -5 - armswing / 2, bhy = 8; // the back hand, the one that carries the lantern
     bool mitten_f = false, mitten_b = false, back_free = false;
     int  hatlift = 0;
-    bool squint = false, mouth_open = false;
+    bool squint = false, mouth_open = false, brow = false, stars = false, anger = false;
     int  squint_y = 17; // the row of the shut eyes
     if (wave) {
         fhx = 6;
@@ -120,6 +120,21 @@ static void draw_standing(const pose_t *p0, const gnome_state_t *s, int phase, b
             else { fhx = 5; fhy = 16; bhx = -5; bhy = 16; }
             break;
         }
+        case GNOME_ANGRY:
+            if (t < 4) { // hit: the hat knocked down over his eyes, stars circling it, swaying on his feet
+                hatlift = -3;
+                lean += (t & 1) ? 1 : -1;
+                stars = true;
+            } else {     // furious: a fist shaken, a foot stamped, a shout
+                fhx = 6;
+                fhy = 24 + ((t & 1) ? 1 : -1);
+                mitten_f   = true;
+                mouth_open = true;
+                brow       = true;
+                anger      = true;
+                bob        = (t & 1) ? 0 : 1;
+            }
+            break;
         case GNOME_JUGGLE: // both hands in front of him, throwing in turn
             back_free = true;
             fhx = 9; fhy = 15 + (t & 1);
@@ -160,6 +175,7 @@ static void draw_standing(const pose_t *p0, const gnome_state_t *s, int phase, b
     if (startle) { gp(p, 2 + lean, 18 + bob, INK_EYE); gp(p, 2 + lean, 17 + bob, INK_EYE); }
     if (squint) gr(p, 1 + lean, squint_y + bob, 3 + lean, squint_y + bob, INK_EYE);
     if (mouth_open) gr(p, 1 + lean, 15 + bob, 2 + lean, 16 + bob, INK_EYE);
+    if (brow) gr(p, 1 + lean, 18 + bob, 3 + lean, 18 + bob, INK_EYE); // angry brows
 
     // the hat: a cone, drooping at the tip; a band of cloth under the brim; lifted when he tips it, with his forehead showing
     int hb = 19 + bob, sw = sway[(s->frame / 2) & 3];
@@ -192,6 +208,19 @@ static void draw_standing(const pose_t *p0, const gnome_state_t *s, int phase, b
             int k = (t + 2 * i) % 6;
             gr(p, bx[k] + lean, by[k] + bob, bx[k] + 1 + lean, by[k] + 1 + bob, INK_BALL);
         }
+    }
+    if (stars) { // two stars on opposite sides of a ring round his head, one step further round at every tick
+        static const int8_t sx[4] = {6, 0, -6, 0}, sy[4] = {0, 3, 0, -3};
+        for (int i = 0; i < 2; i++) {
+            int k = (t + 2 * i) & 3;
+            gr(p, sx[k] + lean, 21 + sy[k] + bob, sx[k] + 1 + lean, 22 + sy[k] + bob, INK_STAR);
+        }
+    }
+    if (anger) { // a small burst above and behind him that swells and shrinks
+        int cx = -8 + lean, cy = 30 + bob;
+        gp(p, cx, cy, INK_ANGER);
+        if (t & 1) { gp(p, cx - 1, cy, INK_ANGER); gp(p, cx + 1, cy, INK_ANGER); gp(p, cx, cy - 1, INK_ANGER); gp(p, cx, cy + 1, INK_ANGER); }
+        else { gp(p, cx - 1, cy - 1, INK_ANGER); gp(p, cx + 1, cy - 1, INK_ANGER); gp(p, cx - 1, cy + 1, INK_ANGER); gp(p, cx + 1, cy + 1, INK_ANGER); }
     }
     if (startle) { // "!"
         gr(p, 0, hb + 11, 0, hb + 14, INK_EXCLAIM);
@@ -242,7 +271,7 @@ void gnome_figure_draw(const gnome_state_t *s, int gx, int gy, gnome_fig_put_fn 
         int  ph  = run ? s->frame : s->frame / 2;
         // the legs: a dance keeps time with its ticks, the other gestures stand still
         bool still = s->anim == GNOME_WAVE || s->anim == GNOME_STARTLE || s->anim == GNOME_JUMP || s->anim == GNOME_TIP || s->anim == GNOME_BOW ||
-                     s->anim == GNOME_CHEER || s->anim == GNOME_YAWN || s->anim == GNOME_LOOK || s->anim == GNOME_JUGGLE;
+                     s->anim == GNOME_CHEER || s->anim == GNOME_YAWN || s->anim == GNOME_LOOK || s->anim == GNOME_JUGGLE || s->anim == GNOME_ANGRY;
         if (s->anim == GNOME_DANCE) ph = s->frame;
         if (s->anim == GNOME_SLEEP) draw_sleeping(&p, s);
         else draw_standing(&p, s, still ? 0 : ph, run, gnome_figure_lantern(s), s->anim == GNOME_WAVE, s->anim == GNOME_STARTLE);

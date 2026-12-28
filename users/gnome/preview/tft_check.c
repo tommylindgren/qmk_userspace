@@ -41,6 +41,9 @@ int main(int argc, char **argv) {
     pics = argc > 1 ? fopen(argv[1], "wb") : NULL;
     gnome_sim_t g;
     gnome_sim_init_single(&g, GNOME_TFT_ART_W, 22, 14);
+    gnome_sim_set_gift(&g, GNOME_TFT_GIFT_X / GNOME_TFT_SCALE); // presents land where he may stand: some land on his head
+    unsigned long hits = 0;
+    uint8_t       prev_anim = 0;
     gnome_tft_t t;
     gnome_tft_init(&t);
     srand(7);
@@ -61,6 +64,8 @@ int main(int argc, char **argv) {
         else if (ms >= 200000 && ms < 200100) gnome_sim_key(&g, false);
 
         gnome_sim_step(&g, 66, layer, flags);
+        if (g.s.anim == GNOME_ANGRY && prev_anim != GNOME_ANGRY) hits++;
+        prev_anim = g.s.anim;
         gnome_tft_step(&t, &g.s, 66);
         gnome_rect_t rects[16];
         int          n = gnome_tft_dirty(&t, &g.s, rects, 16);
@@ -87,7 +92,7 @@ int main(int argc, char **argv) {
         for (unsigned m = 0; m < sizeof(moments) / sizeof(moments[0]); m++)
             if (ms <= moments[m].at && moments[m].at < ms + 66) { snapshot(&t, &g.s); shown++; }
     }
-    printf("%lu frames, %lu with leftovers; on average %lu pixels sent a frame (a whole screen is %d); %d pictures written\n", frames, bad, pixels_sent / frames, W * H, shown);
+    printf("%lu frames, %lu with leftovers; on average %lu pixels sent a frame (a whole screen is %d); %d pictures written; a present landed on him %lu times\n", frames, bad, pixels_sent / frames, W * H, shown, hits);
     if (pics) fclose(pics);
     return bad ? 1 : 0;
 }

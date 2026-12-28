@@ -33,6 +33,7 @@ enum gnome_anim {
     GNOME_YAWN,    // yawns and stretches
     GNOME_LOOK,    // turns to look the other way and back
     GNOME_JUGGLE,  // three snowballs
+    GNOME_ANGRY,   // a present has landed on his head: stars, then a shaken fist
 };
 
 enum gnome_flag {
@@ -79,6 +80,8 @@ typedef struct {
     uint8_t       gesture_idx;  // which gesture comes next
     uint16_t      gesture_ms;   // how long the one he is making lasts
     uint8_t       look_flips;   // how often a look has turned him round
+    int16_t       gift_x;       // where a present lands, in his pixels (-1: none ever does); one that lands on him makes him angry
+    uint16_t      hit_ms;       // a present is on its way down on to him: this long until it lands
     // the world he walks in, in his own pixels: one or two screens with forest between them
     int16_t       screen_w;  // the width of a screen
     int16_t       world_w;   // the whole width: screen_w for a single screen
@@ -89,5 +92,6 @@ typedef struct {
 
 void gnome_sim_init(gnome_sim_t *g); // the two OLEDs of GNOME_SCREEN_W pixels with GNOME_GAP between them
 void gnome_sim_init_single(gnome_sim_t *g, int screen_w, int turn_margin, int sleep_margin); // one screen, a screen_w pixels wide
+void gnome_sim_set_gift(gnome_sim_t *g, int art_x); // presents land at this x: if he stands there when one drops, it lands on his head
 void gnome_sim_key(gnome_sim_t *g, bool encoder); // a key (or an encoder turn) was pressed
 void gnome_sim_step(gnome_sim_t *g, uint16_t dt_ms, uint8_t layer, uint8_t flags);
