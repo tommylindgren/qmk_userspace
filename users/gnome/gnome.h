@@ -33,7 +33,14 @@ enum gnome_flag {
     GNOME_F_CTRL  = 1 << 2,
     GNOME_F_ALT   = 1 << 3,
     GNOME_F_GUI   = 1 << 4,
+    GNOME_F_NUM   = 1 << 5,  // Num Lock and Scroll Lock: only a colour screen shows them
+    GNOME_F_SCROLL = 1 << 6,
 };
+
+// The 3 x 5 pixel font the screens use for digits and a few letters: five rows of three bits, the leftmost the highest. Glyphs 0-7 are the
+// digits; GNOME_G_C, _A, _G, _S and _Z are the letters.
+enum { GNOME_G_C = 8, GNOME_G_A = 9, GNOME_G_G = 10, GNOME_G_S = 11, GNOME_G_Z = 12, GNOME_GLYPHS = 13 };
+extern const uint8_t gnome_font3x5[GNOME_GLYPHS][5];
 
 // What the master sends the other half, and what each half draws from. Eight bytes.
 typedef struct {
@@ -61,8 +68,15 @@ typedef struct {
     uint16_t      frame_ms;
     uint8_t       waved;     // bit 0: waved on the left screen this pass, bit 1: on the right
     uint8_t       last_layer;
+    // the world he walks in, in his own pixels: one or two screens with forest between them
+    int16_t       screen_w;  // the width of a screen
+    int16_t       world_w;   // the whole width: screen_w for a single screen
+    int16_t       turn_margin; // how far past an end he walks before he turns, out of sight
+    int16_t       sleep_margin; // he lies down to sleep only this far inside a screen's edges, where he can be seen
+    uint8_t       screens;   // 1 or 2
 } gnome_sim_t;
 
-void gnome_sim_init(gnome_sim_t *g);
+void gnome_sim_init(gnome_sim_t *g); // the two OLEDs of GNOME_SCREEN_W pixels with GNOME_GAP between them
+void gnome_sim_init_single(gnome_sim_t *g, int screen_w, int turn_margin, int sleep_margin); // one screen, a screen_w pixels wide
 void gnome_sim_key(gnome_sim_t *g, bool encoder); // a key (or an encoder turn) was pressed
 void gnome_sim_step(gnome_sim_t *g, uint16_t dt_ms, uint8_t layer, uint8_t flags);

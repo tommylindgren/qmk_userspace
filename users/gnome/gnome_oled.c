@@ -13,6 +13,12 @@
 
 #define GNOME_FRAME_MS 66
 
+// How many OLEDs the keyboard has: 2 (the default: one on each half, he walks from one to the other) or 1 (only one half has a screen: he walks
+// out of it and back in, and never wanders over to a half that is not there). Set GNOME_SCREENS in the keymap's config.h.
+#ifndef GNOME_SCREENS
+#    define GNOME_SCREENS 2
+#endif
+
 static gnome_state_t shown; // what this half draws
 static gnome_sim_t   sim;   // the master's
 static bool          started    = false;
@@ -34,7 +40,11 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 bool oled_task_user(void) {
     if (!started) {
         started = true;
+#if GNOME_SCREENS == 1
+        gnome_sim_init_single(&sim, GNOME_SCREEN_W, 14, 6);
+#else
         gnome_sim_init(&sim);
+#endif
         memset(&shown, 0, sizeof(shown));
         transaction_register_rpc(GNOME_SYNC, sync_handler);
         last_frame = timer_read32();
@@ -58,6 +68,6 @@ bool oled_task_user(void) {
         if (is_transport_connected()) transaction_rpc_send(GNOME_SYNC, sizeof(shown), &shown);
     }
     oled_clear();
-    gnome_render(&shown, !is_keyboard_left(), plot);
+    gnome_render(&shown, GNOME_SCREENS == 2 && !is_keyboard_left(), plot);
     return false;
 }

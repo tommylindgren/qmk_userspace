@@ -3,11 +3,11 @@
 // The gnome: his world, his walk and his drawing. See gnome.h. No QMK in here.
 
 #include "gnome.h"
+#include "gnome_figure.h"
 
 // ---- plotting -----------------------------------------------------------------------------------------
 
 static gnome_plot_fn G_plot;
-static bool          G_mask; // drawing the gnome's outline: every lit pixel clears the ones around it, so he stands out of the trees
 
 static void put(int x, int y, bool on) {
     if ((unsigned)x < GNOME_SCREEN_W && (unsigned)y < GNOME_SCREEN_H) G_plot((uint8_t)x, (uint8_t)y, on);
@@ -23,7 +23,7 @@ static void rect(int x0, int y0, int x1, int y1, bool on) { // filled, inclusive
 
 // ---- tiny font, 3 x 5 ---------------------------------------------------------------------------------
 
-static const uint8_t font3x5[][5] = {
+const uint8_t gnome_font3x5[GNOME_GLYPHS][5] = {
     {7, 5, 5, 5, 7}, // 0
     {2, 6, 2, 2, 7}, // 1
     {7, 1, 7, 4, 7}, // 2
@@ -42,7 +42,7 @@ static const uint8_t font3x5[][5] = {
 static void glyph(int g, int x, int y, bool on) { // on: the lit pixels are drawn lit; otherwise they are carved (cleared)
     for (int r = 0; r < 5; r++)
         for (int c = 0; c < 3; c++)
-            if (font3x5[g][r] & (4 >> c)) put(x + c, y + r, on);
+            if (gnome_font3x5[g][r] & (4 >> c)) put(x + c, y + r, on);
 }
 
 // ---- the forest -----------------------------------------------------------------------------------------
@@ -137,172 +137,44 @@ static void draw_hud(const gnome_state_t *s) {
 
 // ---- the gnome --------------------------------------------------------------------------------------------
 
-typedef struct {
-    int gx, gy, d; // feet x, ground row, facing: +1 right, -1 left
-} pose_t;
+// The gnome on a 1-bit screen: gnome_figure.c says what each pixel is; here most are lit, some carved, the coat dithered. In the first pass every
+// pixel that will be lit clears the ones around it, so he stands out of the trees.
+enum { K_LIT, K_CARVE, K_DITHER, K_Z };
 
-static void gp(const pose_t *p, int dx, int dy, bool on) {
-    int x = p->gx + p->d * dx, y = p->gy - dy;
-    if (G_mask) {
-        if (on)
+static const uint8_t ink_kind[INK_COUNT] = {
+    [INK_BOOT] = K_LIT,    [INK_TROUSERS] = K_LIT, [INK_COAT] = K_DITHER,        [INK_COATLINE] = K_LIT, [INK_BELT] = K_LIT,
+    [INK_BUCKLE] = K_CARVE, [INK_BEARD] = K_LIT,   [INK_FACE] = K_LIT,           [INK_NOSE] = K_LIT,     [INK_EYE] = K_CARVE,
+    [INK_MOUTH] = K_CARVE, [INK_HAT] = K_LIT,      [INK_BAND] = K_CARVE,         [INK_SLEEVE] = K_LIT,   [INK_ARMEDGE] = K_CARVE,
+    [INK_MITTEN] = K_LIT,  [INK_LANTERN] = K_LIT,  [INK_LANTERN_GLASS] = K_CARVE, [INK_FLAME] = K_LIT,   [INK_EXCLAIM] = K_LIT,
+    [INK_Z] = K_Z,
+};
+
+static void fig_put_bit(int x, int y, uint8_t ink, int pass) {
+    uint8_t k = ink_kind[ink];
+    if (pass == 0) {
+        if (k == K_LIT || (k == K_DITHER && dith(x, y))) {
             for (int oy = -1; oy <= 1; oy++)
                 for (int ox = -1; ox <= 1; ox++) put(x + ox, y + oy, false);
-    } else {
-        put(x, y, on);
-    }
-}
-
-static void gr(const pose_t *p, int dx0, int dy0, int dx1, int dy1, bool on) { // in the gnome's own axes: dx forwards, dy up
-    for (int dy = dy0; dy <= dy1; dy++)
-        for (int dx = dx0; dx <= dx1; dx++) gp(p, dx, dy, on);
-}
-
-static void gr_dither(const pose_t *p, int dx0, int dy0, int dx1, int dy1) {
-    for (int dy = dy0; dy <= dy1; dy++)
-        for (int dx = dx0; dx <= dx1; dx++) {
-            int x = p->gx + p->d * dx, y = p->gy - dy;
-            gp(p, dx, dy, dith(x, y));
+        } else if (k == K_Z) {
+            put(x, y, false);
         }
-}
-
-static void gline(const pose_t *p, int x0, int y0, int x1, int y1, bool on) {
-    int dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
-    int dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1; // negative
-    int err = dx + dy;
-    for (;;) {
-        gp(p, x0, y0, on);
-        if (x0 == x1 && y0 == y1) break;
-        int e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
-    }
-}
-
-static void garm(const pose_t *p, int x0, int y0, int x1, int y1) { // an arm: a lit line with a black edge each side
-    gline(p, x0 - 1, y0, x1 - 1, y1, false);
-    gline(p, x0 + 1, y0, x1 + 1, y1, false);
-    gline(p, x0, y0, x1, y1, true);
-}
-
-static void draw_standing(const pose_t *p, const gnome_state_t *s, int phase, bool run, bool lantern, bool wave, bool startle) {
-    static const int8_t swing[4] = {0, 3, 0, -3};
-    static const int8_t sway[4]  = {0, 1, 0, -1};
-    int                  amp     = run ? 1 : 0;
-    int                  sa      = swing[phase & 3] + (swing[phase & 3] > 0 ? amp : (swing[phase & 3] < 0 ? -amp : 0));
-    int                  bob     = (phase & 1) == 0 ? 1 : 0;
-    if (s->height > 0) bob = 0;
-    int lean = run ? 1 : 0; // the upper body leans forwards when running (drawn shifted by one)
-
-    // legs and boots
-    int ca = -1 + sa, cb = 1 - sa;
-    if (s->height > 0) { ca = -1; cb = 2; } // tucked while jumping
-    int lift = s->height > 0 ? 2 : 0;
-    gr(p, ca - 1, 2 + lift, ca, 5, true);
-    gr(p, cb - 1, 2 + lift, cb, 5, true);
-    gr(p, ca - 1, lift, ca + 1, 1 + lift, true);
-    gr(p, cb - 1, lift, cb + 1, 1 + lift, true);
-
-    // the body: dithered, a solid shoulder line and belt
-    int b0 = 6 + bob, b1 = 13 + bob;
-    gr_dither(p, -3 + lean, b0, 3 + lean, b1);
-    gr(p, -3 + lean, b1, 3 + lean, b1, true);
-    gr(p, -3 + lean, 8 + bob, 3 + lean, 8 + bob, true);
-    gp(p, 1 + lean, 8 + bob, false);
-
-    // the beard: solid, hanging from the face
-    gr(p, 0 + lean, 13 + bob, 4 + lean, 13 + bob, true);
-    gr(p, 0 + lean, 12 + bob, 4 + lean, 12 + bob, true);
-    gr(p, 1 + lean, 11 + bob, 4 + lean, 11 + bob, true);
-    gr(p, 1 + lean, 10 + bob, 3 + lean, 10 + bob, true);
-    gr(p, 2 + lean, 9 + bob, 3 + lean, 9 + bob, true);
-
-    // the head: a face, a nose, an eye
-    gr(p, -2 + lean, 15 + bob, 3 + lean, 18 + bob, true);
-    gr(p, 4 + lean, 16 + bob, 5 + lean, 17 + bob, true);
-    gr(p, 0 + lean, 14 + bob, 4 + lean, 14 + bob, false); // between face and beard
-    gp(p, 2 + lean, 17 + bob, false);
-    if (startle) { gp(p, 2 + lean, 18 + bob, false); gp(p, 2 + lean, 17 + bob, false); }
-
-    // the hat: a cone, drooping at the tip; a band of cloth under the brim
-    int hb = 19 + bob, sw = sway[(s->frame / 2) & 3];
-    static const int8_t hat[12][2] = {{-4, 5}, {-4, 4}, {-3, 4}, {-3, 3}, {-3, 2}, {-3, 2}, {-3, 1}, {-4, 0}, {-4, -1}, {-5, -2}, {-6, -3}, {-7, -5}};
-    for (int k = 0; k < 12; k++) gr(p, hat[k][0] + lean + (k >= 8 ? sw : 0), hb + k, hat[k][1] + lean + (k >= 8 ? sw : 0), hb + k, true);
-    gr(p, -2 + lean, hb + 2, 2 + lean, hb + 2, false); // the band
-    gr(p, -2 + lean, hb + 1, 3 + lean, hb + 1, true);
-
-    // arms
-    int armswing = -sa;
-    if (wave) {
-        int wv = (s->frame / 3) & 1;
-        garm(p, 3 + lean, 12 + bob, 6 + lean, 21 + bob + wv);
-        gr(p, 5 + lean, 22 + bob + wv, 7 + lean, 23 + bob + wv, true); // the mitten
     } else {
-        garm(p, 3 + lean, 12 + bob, 3 + lean + armswing, 7 + bob);
-    }
-    // the lantern, in the other hand
-    if (lantern) {
-        garm(p, -3 + lean, 12 + bob, -5 + lean - armswing / 2, 8 + bob);
-        int lx = -7 + lean - armswing / 2, ly = 2 + bob;
-        gr(p, lx, ly, lx + 3, ly + 5, true);
-        gr(p, lx + 1, ly + 1, lx + 2, ly + 4, false);
-        if ((s->frame / 2) & 1) gr(p, lx + 1, ly + 2, lx + 2, ly + 3, true); // the flame flickers
-        else gp(p, lx + 1, ly + 3, true);
-        gr(p, lx + 1, ly + 6, lx + 2, ly + 6, true); // the handle
-    }
-    if (startle) { // "!"
-        gr(p, 0, hb + 11, 0, hb + 14, true);
-        gp(p, 0, hb + 9, true);
-    }
-}
-
-static void draw_sleeping(const pose_t *p, const gnome_state_t *s) { // lying on the ground
-    gr(p, -11, 0, -9, 3, true);              // boots up in the air
-    gr(p, -9, 0, -5, 2, true);               // legs
-    gr_dither(p, -5, 0, 1, 4);               // body
-    gr(p, -5, 4, 1, 4, true);
-    gr(p, 0, 0, 3, 2, true);                 // beard
-    gr(p, 2, 1, 6, 5, true);                 // head
-    gr(p, 7, 2, 8, 3, true);                 // nose
-    gr(p, 4, 4, 5, 4, false);                // closed eye
-    gr(p, 1, 6, 6, 6, true);                 // the hat, lying back
-    gr(p, 1, 7, 5, 7, true);
-    gr(p, 2, 8, 5, 8, true);
-    gr(p, 3, 9, 5, 9, true);
-    gr(p, 5, 10, 7, 10, true);
-    gr(p, 8, 9, 9, 9, true);                 // the tip falls forward
-    // z z z, rising
-    for (int i = 0; i < 3; i++) {
-        int t  = (s->frame / 4 + i * 5) % 15;
-        int zx = 4 + i * 2 + t / 5, zy = 12 + t;
-        if (t < 13) {
-            // a small z: 3 wide, rising and fading out
-            glyph(12, p->gx + p->d * zx - 1, p->gy - zy - 4, !G_mask);
+        switch (k) {
+            case K_LIT:
+            case K_Z: put(x, y, true); break;
+            case K_CARVE: put(x, y, false); break;
+            default: put(x, y, dith(x, y)); break;
         }
     }
 }
 
 static void draw_gnome(const gnome_state_t *s, int sx) { // sx: his x on this screen
-    pose_t p;
-    p.gx = sx;
-    p.gy = 122 - s->height;
-    p.d  = s->dir ? -1 : 1;
-    // his shadow on the snow
-    if (!G_mask) hline(sx - 4, sx + 4, 124, true);
-    for (int pass = 0; pass < 2; pass++) {
-        G_mask = pass == 0;
-        bool run = s->anim == GNOME_RUN;
-        int  ph  = run ? s->frame : s->frame / 2;
-        if (s->anim == GNOME_SLEEP) draw_sleeping(&p, s);
-        else
-            draw_standing(&p, s, (s->anim == GNOME_WAVE || s->anim == GNOME_STARTLE || s->anim == GNOME_JUMP) ? 0 : ph, run, (s->flags & GNOME_F_CAPS) != 0,
-                          s->anim == GNOME_WAVE, s->anim == GNOME_STARTLE);
-    }
-    G_mask = false;
+    hline(sx - 4, sx + 4, 124, true); // his shadow on the snow
+    gnome_figure_draw(s, sx, 122 - s->height, fig_put_bit);
 }
 
 void gnome_render(const gnome_state_t *s, bool right_screen, gnome_plot_fn plot) {
     G_plot = plot;
-    G_mask = false;
     draw_forest(right_screen, s->frame);
     draw_hud(s);
     int off = right_screen ? GNOME_WORLD_W - GNOME_SCREEN_W : 0;
@@ -315,9 +187,9 @@ void gnome_render(const gnome_state_t *s, bool right_screen, gnome_plot_fn plot)
 #define WALK_PX_PER_S 11
 #define SLEEP_AFTER_MS 30000UL
 
-void gnome_sim_init(gnome_sim_t *g) {
-    g->s.x      = -12;
-    g->x16      = -12 * 16;
+static void sim_reset(gnome_sim_t *g, int start_x) {
+    g->s.x      = (int16_t)start_x;
+    g->x16      = start_x * 16;
     g->s.dir    = 0;
     g->s.anim   = GNOME_WALK;
     g->s.frame  = 0;
@@ -330,6 +202,24 @@ void gnome_sim_init(gnome_sim_t *g) {
     g->frame_ms = 0;
     g->waved    = 0;
     g->last_layer = 0;
+}
+
+void gnome_sim_init(gnome_sim_t *g) {
+    sim_reset(g, -12);
+    g->screen_w     = GNOME_SCREEN_W;
+    g->world_w      = GNOME_WORLD_W;
+    g->turn_margin  = 14;
+    g->sleep_margin = 6;
+    g->screens      = 2;
+}
+
+void gnome_sim_init_single(gnome_sim_t *g, int screen_w, int turn_margin, int sleep_margin) {
+    sim_reset(g, -turn_margin + 2);
+    g->screen_w     = (int16_t)screen_w;
+    g->world_w      = (int16_t)screen_w;
+    g->turn_margin  = (int16_t)turn_margin;
+    g->sleep_margin = (int16_t)sleep_margin;
+    g->screens      = 1;
 }
 
 void gnome_sim_key(gnome_sim_t *g, bool encoder) {
@@ -399,7 +289,8 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
     // he lies down to sleep when you have been away a while, but where somebody can see him: on one of the screens
     {
         int x = g->s.x;
-        bool visible = (x >= 6 && x <= GNOME_SCREEN_W - 6) || (x >= GNOME_WORLD_W - GNOME_SCREEN_W + 6 && x <= GNOME_WORLD_W - 6);
+        int  m       = g->sleep_margin;
+        bool visible = (x >= m && x <= g->screen_w - m) || (g->screens == 2 && x >= g->world_w - g->screen_w + m && x <= g->world_w - m);
         if (g->idle_ms > SLEEP_AFTER_MS && visible) {
             g->s.anim = GNOME_SLEEP;
             return;
@@ -413,14 +304,14 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
     g->x16 += g->s.dir ? -step : step;
     g->s.x = (int16_t)(g->x16 / 16);
 
-    if (g->s.x > GNOME_WORLD_W + 14) { g->s.dir = 1; g->waved = 0; }
-    if (g->s.x < -14) { g->s.dir = 0; g->waved = 0; }
+    if (g->s.x > g->world_w + g->turn_margin) { g->s.dir = 1; g->waved = 0; }
+    if (g->s.x < -g->turn_margin) { g->s.dir = 0; g->waved = 0; }
 
     // he waves where he passes the middle of a screen, if he is not busy running
     if (!run) {
-        int mid_l = GNOME_SCREEN_W / 2, mid_r = GNOME_WORLD_W - GNOME_SCREEN_W / 2;
+        int mid_l = g->screen_w / 2, mid_r = g->world_w - g->screen_w / 2;
         int x     = g->s.x;
         if (!(g->waved & 1) && x >= mid_l - 1 && x <= mid_l + 1) { g->waved |= 1; g->s.anim = GNOME_WAVE; g->timer_ms = 1400; }
-        if (!(g->waved & 2) && x >= mid_r - 1 && x <= mid_r + 1) { g->waved |= 2; g->s.anim = GNOME_WAVE; g->timer_ms = 1400; }
+        if (g->screens == 2 && !(g->waved & 2) && x >= mid_r - 1 && x <= mid_r + 1) { g->waved |= 2; g->s.anim = GNOME_WAVE; g->timer_ms = 1400; }
     }
 }
