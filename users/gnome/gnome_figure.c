@@ -39,14 +39,85 @@ static void garm(const pose_t *p, int x0, int y0, int x1, int y1) { // an arm: a
     gline(p, x0, y0, x1, y1, INK_SLEEVE);
 }
 
+// Which gestures leave him a hand free, so no lantern: those that use both arms.
+bool gnome_figure_lantern(const gnome_state_t *s) {
+    if (!(s->flags & GNOME_F_CAPS)) return false;
+    return s->anim != GNOME_SLEEP && s->anim != GNOME_DANCE && s->anim != GNOME_CHEER && s->anim != GNOME_YAWN && s->anim != GNOME_JUGGLE;
+}
+
+static int pick(const int8_t *table, int n, int i) { return table[i < 0 ? 0 : (i >= n ? n - 1 : i)]; }
+
 static void draw_standing(const pose_t *p, const gnome_state_t *s, int phase, bool run, bool lantern, bool wave, bool startle) {
     static const int8_t swing[4] = {0, 3, 0, -3};
     static const int8_t sway[4]  = {0, 1, 0, -1};
+    const int            gest    = s->anim;
+    const int            t       = s->frame; // for a gesture: the ticks since it began (the simulation restarts the count)
     int                  amp     = run ? 1 : 0;
     int                  sa      = swing[phase & 3] + (swing[phase & 3] > 0 ? amp : (swing[phase & 3] < 0 ? -amp : 0));
     int                  bob     = (phase & 1) == 0 ? 1 : 0;
     if (s->height > 0) bob = 0;
     int lean = run ? 1 : 0; // the upper body leans forwards when running (drawn shifted by one)
+
+    // the arms, as they hang when he walks; a gesture changes them, the hat, the face and the posture
+    int  armswing = -sa;
+    int  fhx = 3 + armswing, fhy = 7; // the front hand
+    int  bhx = -5 - armswing / 2, bhy = 8; // the back hand, the one that carries the lantern
+    bool mitten_f = false, mitten_b = false, back_free = false;
+    int  hatlift = 0;
+    bool squint = false, mouth_open = false;
+    int  squint_y = 17; // the row of the shut eyes
+    if (wave) {
+        fhx = 6;
+        fhy = 21 + ((s->frame / 3) & 1);
+        mitten_f = true;
+    }
+    switch (gest) {
+        case GNOME_TIP: { // a hand to the hat brim, the hat lifted
+            static const int8_t hx[7] = {4, 5, 6, 6, 6, 5, 4}, hy[7] = {16, 19, 21, 21, 21, 19, 16}, hl[7] = {0, 1, 2, 2, 2, 1, 0};
+            fhx = pick(hx, 7, t);
+            fhy = pick(hy, 7, t);
+            hatlift = pick(hl, 7, t);
+            mitten_f = t >= 1 && t <= 5;
+            break;
+        }
+        case GNOME_BOW: { // forward and down, and up again
+            static const int8_t ln[7] = {0, 1, 3, 3, 3, 1, 0}, bb[7] = {0, 0, -2, -3, -2, 0, 0};
+            lean += pick(ln, 7, t);
+            bob += pick(bb, 7, t);
+            if (t >= 2 && t <= 4) { fhx = 6; fhy = 8; }
+            break;
+        }
+        case GNOME_DANCE: // a hop on every tick, the arms up in turn
+            bob     = (t & 1) ? 2 : 0;
+            back_free = true;
+            fhx = (t & 1) ? 4 : 6;
+            fhy = (t & 1) ? 13 : 21;
+            bhx = (t & 1) ? -6 : -4;
+            bhy = (t & 1) ? 21 : 13;
+            mitten_f = !(t & 1);
+            mitten_b = (t & 1);
+            break;
+        case GNOME_CHEER: // both arms up, eyes shut for joy
+            back_free = true;
+            fhx = 6; fhy = 25; bhx = -6; bhy = 25;
+            mitten_f = mitten_b = true;
+            squint = true;
+            break;
+        case GNOME_YAWN: { // the arms go up and out, the mouth opens, the eyes close
+            int i = t < 10 ? t : 9;
+            back_free = true;
+            if (i >= 2 && i <= 7) { fhx = 7; fhy = 22; bhx = -7; bhy = 22; mitten_f = mitten_b = true; mouth_open = true; squint = i >= 3; squint_y = 18; }
+            else { fhx = 5; fhy = 16; bhx = -5; bhy = 16; }
+            break;
+        }
+        case GNOME_JUGGLE: // both hands in front of him, throwing in turn
+            back_free = true;
+            fhx = 9; fhy = 15 + (t & 1);
+            bhx = 5; bhy = 15 + ((t + 1) & 1);
+            mitten_f = mitten_b = true;
+            break;
+        default: break;
+    }
 
     // legs and boots
     int ca = -1 + sa, cb = 1 - sa;
@@ -75,34 +146,42 @@ static void draw_standing(const pose_t *p, const gnome_state_t *s, int phase, bo
     gr(p, -2 + lean, 15 + bob, 3 + lean, 18 + bob, INK_FACE);
     gr(p, 4 + lean, 16 + bob, 5 + lean, 17 + bob, INK_NOSE);
     gr(p, 0 + lean, 14 + bob, 4 + lean, 14 + bob, INK_MOUTH); // between face and beard
-    gp(p, 2 + lean, 17 + bob, INK_EYE);
+    if (!squint) gp(p, 2 + lean, 17 + bob, INK_EYE);
     if (startle) { gp(p, 2 + lean, 18 + bob, INK_EYE); gp(p, 2 + lean, 17 + bob, INK_EYE); }
+    if (squint) gr(p, 1 + lean, squint_y + bob, 3 + lean, squint_y + bob, INK_EYE);
+    if (mouth_open) gr(p, 1 + lean, 15 + bob, 2 + lean, 16 + bob, INK_EYE);
 
-    // the hat: a cone, drooping at the tip; a band of cloth under the brim
+    // the hat: a cone, drooping at the tip; a band of cloth under the brim; lifted when he tips it, with his forehead showing
     int hb = 19 + bob, sw = sway[(s->frame / 2) & 3];
+    if (hatlift > 0) gr(p, -2 + lean, hb, 3 + lean, hb + hatlift - 1, INK_FACE);
     static const int8_t hat[12][2] = {{-4, 5}, {-4, 4}, {-3, 4}, {-3, 3}, {-3, 2}, {-3, 2}, {-3, 1}, {-4, 0}, {-4, -1}, {-5, -2}, {-6, -3}, {-7, -5}};
-    for (int k = 0; k < 12; k++) gr(p, hat[k][0] + lean + (k >= 8 ? sw : 0), hb + k, hat[k][1] + lean + (k >= 8 ? sw : 0), hb + k, INK_HAT);
-    gr(p, -2 + lean, hb + 2, 2 + lean, hb + 2, INK_BAND);
-    gr(p, -2 + lean, hb + 1, 3 + lean, hb + 1, INK_HAT);
+    for (int k = 0; k < 12; k++) gr(p, hat[k][0] + lean + (k >= 8 ? sw : 0), hb + hatlift + k, hat[k][1] + lean + (k >= 8 ? sw : 0), hb + hatlift + k, INK_HAT);
+    gr(p, -2 + lean, hb + hatlift + 2, 2 + lean, hb + hatlift + 2, INK_BAND);
+    gr(p, -2 + lean, hb + hatlift + 1, 3 + lean, hb + hatlift + 1, INK_HAT);
 
-    // arms
-    int armswing = -sa;
-    if (wave) {
-        int wv = (s->frame / 3) & 1;
-        garm(p, 3 + lean, 12 + bob, 6 + lean, 21 + bob + wv);
-        gr(p, 5 + lean, 22 + bob + wv, 7 + lean, 23 + bob + wv, INK_MITTEN);
-    } else {
-        garm(p, 3 + lean, 12 + bob, 3 + lean + armswing, 7 + bob);
-    }
-    // the lantern, in the other hand
+    // the front arm
+    garm(p, 3 + lean, 12 + bob, fhx + lean, fhy + bob);
+    if (mitten_f) gr(p, fhx - 1 + lean, fhy + 1 + bob, fhx + 1 + lean, fhy + 2 + bob, INK_MITTEN);
+    // the lantern, in the other hand; or the other arm, when a gesture uses it
     if (lantern) {
-        garm(p, -3 + lean, 12 + bob, -5 + lean - armswing / 2, 8 + bob);
+        garm(p, -3 + lean, 12 + bob, bhx + lean, bhy + bob);
         int lx = -7 + lean - armswing / 2, ly = 2 + bob;
         gr(p, lx, ly, lx + 3, ly + 5, INK_LANTERN);
         gr(p, lx + 1, ly + 1, lx + 2, ly + 4, INK_LANTERN_GLASS);
         if ((s->frame / 2) & 1) gr(p, lx + 1, ly + 2, lx + 2, ly + 3, INK_FLAME); // the flame flickers
         else gp(p, lx + 1, ly + 3, INK_FLAME);
         gr(p, lx + 1, ly + 6, lx + 2, ly + 6, INK_LANTERN); // the handle
+    } else if (back_free) {
+        garm(p, -3 + lean, 12 + bob, bhx + lean, bhy + bob);
+        if (mitten_b) gr(p, bhx - 1 + lean, bhy + 1 + bob, bhx + 1 + lean, bhy + 2 + bob, INK_MITTEN);
+    }
+    // the snowballs: three, one point further round a loop in front of him at every tick
+    if (gest == GNOME_JUGGLE) {
+        static const int8_t bx[6] = {5, 7, 10, 12, 10, 7}, by[6] = {19, 24, 25, 21, 16, 15};
+        for (int i = 0; i < 3; i++) {
+            int k = (t + 2 * i) % 6;
+            gr(p, bx[k] + lean, by[k] + bob, bx[k] + 1 + lean, by[k] + 1 + bob, INK_BALL);
+        }
     }
     if (startle) { // "!"
         gr(p, 0, hb + 11, 0, hb + 14, INK_EXCLAIM);
@@ -149,9 +228,11 @@ void gnome_figure_draw(const gnome_state_t *s, int gx, int gy, gnome_fig_put_fn 
         F_pass   = pass;
         bool run = s->anim == GNOME_RUN;
         int  ph  = run ? s->frame : s->frame / 2;
+        // the legs: a dance keeps time with its ticks, the other gestures stand still
+        bool still = s->anim == GNOME_WAVE || s->anim == GNOME_STARTLE || s->anim == GNOME_JUMP || s->anim == GNOME_TIP || s->anim == GNOME_BOW ||
+                     s->anim == GNOME_CHEER || s->anim == GNOME_YAWN || s->anim == GNOME_LOOK || s->anim == GNOME_JUGGLE;
+        if (s->anim == GNOME_DANCE) ph = s->frame;
         if (s->anim == GNOME_SLEEP) draw_sleeping(&p, s);
-        else
-            draw_standing(&p, s, (s->anim == GNOME_WAVE || s->anim == GNOME_STARTLE || s->anim == GNOME_JUMP) ? 0 : ph, run, (s->flags & GNOME_F_CAPS) != 0,
-                          s->anim == GNOME_WAVE, s->anim == GNOME_STARTLE);
+        else draw_standing(&p, s, still ? 0 : ph, run, gnome_figure_lantern(s), s->anim == GNOME_WAVE, s->anim == GNOME_STARTLE);
     }
 }

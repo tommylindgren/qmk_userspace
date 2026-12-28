@@ -33,6 +33,13 @@ int main(void) {
         {"startle", 16, 0, GNOME_STARTLE, 0, 0, 0, 0},
         {"jump", 16, 0, GNOME_JUMP, 0, 0, 0, 7},
         {"caps_mods", 16, 0, GNOME_WALK, 2, 3, GNOME_F_CAPS | GNOME_F_SHIFT | GNOME_F_GUI, 0},
+        {"tip", 16, 0, GNOME_TIP, 3, 0, 0, 0},
+        {"bow", 16, 0, GNOME_BOW, 3, 0, 0, 0},
+        {"dance", 16, 0, GNOME_DANCE, 1, 0, 0, 0},
+        {"cheer", 16, 0, GNOME_CHEER, 2, 0, 0, 9},
+        {"yawn", 16, 0, GNOME_YAWN, 5, 0, 0, 0},
+        {"look", 16, 1, GNOME_LOOK, 1, 0, 0, 0},
+        {"juggle", 16, 0, GNOME_JUGGLE, 2, 0, 0, 0},
     };
     for (unsigned i = 0; i < sizeof(scenes) / sizeof(scenes[0]); i++) {
         gnome_state_t s = {(int16_t)scenes[i].x, (uint8_t)scenes[i].dir, (uint8_t)scenes[i].anim, (uint8_t)scenes[i].frame,

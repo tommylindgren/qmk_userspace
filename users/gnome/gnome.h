@@ -25,6 +25,14 @@ enum gnome_anim {
     GNOME_SLEEP,
     GNOME_STARTLE, // woken up
     GNOME_JUMP,
+    // the gestures he makes when he stops in the middle of a screen (and WAVE, which is also what a change of layer gets)
+    GNOME_TIP,     // tips his hat
+    GNOME_BOW,
+    GNOME_DANCE,
+    GNOME_CHEER,   // both arms up, hopping
+    GNOME_YAWN,    // yawns and stretches
+    GNOME_LOOK,    // turns to look the other way and back
+    GNOME_JUGGLE,  // three snowballs
 };
 
 enum gnome_flag {
@@ -68,6 +76,9 @@ typedef struct {
     uint16_t      frame_ms;
     uint8_t       waved;     // bit 0: waved on the left screen this pass, bit 1: on the right
     uint8_t       last_layer;
+    uint8_t       gesture_idx;  // which gesture comes next
+    uint16_t      gesture_ms;   // how long the one he is making lasts
+    uint8_t       look_flips;   // how often a look has turned him round
     // the world he walks in, in his own pixels: one or two screens with forest between them
     int16_t       screen_w;  // the width of a screen
     int16_t       world_w;   // the whole width: screen_w for a single screen

@@ -146,7 +146,7 @@ static const uint8_t ink_kind[INK_COUNT] = {
     [INK_BUCKLE] = K_CARVE, [INK_BEARD] = K_LIT,   [INK_FACE] = K_LIT,           [INK_NOSE] = K_LIT,     [INK_EYE] = K_CARVE,
     [INK_MOUTH] = K_CARVE, [INK_HAT] = K_LIT,      [INK_BAND] = K_CARVE,         [INK_SLEEVE] = K_LIT,   [INK_ARMEDGE] = K_CARVE,
     [INK_MITTEN] = K_LIT,  [INK_LANTERN] = K_LIT,  [INK_LANTERN_GLASS] = K_CARVE, [INK_FLAME] = K_LIT,   [INK_EXCLAIM] = K_LIT,
-    [INK_Z] = K_Z,
+    [INK_Z] = K_Z,         [INK_BALL] = K_LIT,
 };
 
 static void fig_put_bit(int x, int y, uint8_t ink, int pass) {
@@ -202,6 +202,9 @@ static void sim_reset(gnome_sim_t *g, int start_x) {
     g->frame_ms = 0;
     g->waved    = 0;
     g->last_layer = 0;
+    g->gesture_idx = 0;
+    g->gesture_ms  = 0;
+    g->look_flips  = 0;
 }
 
 void gnome_sim_init(gnome_sim_t *g) {
@@ -237,6 +240,24 @@ void gnome_sim_key(gnome_sim_t *g, bool encoder) {
     g->heat = (uint16_t)(g->heat + 22 > 255 ? 255 : g->heat + 22);
 }
 
+// What he does when he stops in the middle of a screen: one of eight, in an order that jumps about and never repeats one until all have been made.
+static void start_gesture(gnome_sim_t *g) {
+    static const uint8_t  order[8] = {GNOME_WAVE, GNOME_TIP, GNOME_BOW, GNOME_DANCE, GNOME_CHEER, GNOME_YAWN, GNOME_LOOK, GNOME_JUGGLE};
+    static const uint16_t length[8] = {1400, 1300, 1300, 2200, 1300, 1900, 1800, 3000};
+    uint8_t               i         = g->gesture_idx & 7;
+    g->gesture_idx                  = (uint8_t)((i + 3) & 7); // 3 is prime to 8: every gesture comes round, in an order that is not the list's
+    g->s.anim                       = order[i];
+    g->timer_ms                     = length[i];
+    g->gesture_ms                   = length[i];
+    g->s.frame                      = 0; // the pose counts ticks from the start of the gesture
+    g->frame_ms                     = 0;
+    g->look_flips                   = 0;
+}
+
+static bool is_gesture(uint8_t anim) {
+    return anim == GNOME_TIP || anim == GNOME_BOW || anim == GNOME_DANCE || anim == GNOME_CHEER || anim == GNOME_YAWN || anim == GNOME_LOOK || anim == GNOME_JUGGLE;
+}
+
 void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
     g->s.flags = flags;
     g->s.layer = layer;
@@ -266,6 +287,15 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
         case GNOME_STARTLE:
         case GNOME_WAVE:
         case GNOME_JUMP:
+        case GNOME_TIP:
+        case GNOME_BOW:
+        case GNOME_DANCE:
+        case GNOME_CHEER:
+        case GNOME_YAWN:
+        case GNOME_LOOK:
+        case GNOME_JUGGLE: {
+            bool     stop    = false;
+            uint16_t elapsed = (uint16_t)(g->gesture_ms - g->timer_ms);
             if (g->s.anim == GNOME_JUMP) {
                 // an arc, 9 pixels high
                 int t       = 520 - g->timer_ms;
@@ -273,15 +303,30 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
                 g->s.height = (int8_t)(9 - (9 * (int32_t)u * u) / (520L * 520L));
                 if (g->s.height < 0) g->s.height = 0;
             }
-            if (g->timer_ms <= dt) {
-                g->timer_ms = 0;
-                g->s.height = 0;
-                g->s.anim   = GNOME_WALK;
+            if (is_gesture(g->s.anim)) {
+                if (run) stop = true; // you type hard: he stops what he is doing and runs
+                if (g->s.anim == GNOME_CHEER) { // hops of 650 ms, 9 pixels high
+                    int u       = (elapsed % 650) * 2 - 650;
+                    g->s.height = (int8_t)(9 - (9 * (int32_t)u * u) / (650L * 650L));
+                    if (g->s.height < 0) g->s.height = 0;
+                }
+                if (g->s.anim == GNOME_LOOK) { // turns round at half a second and back at a second and a bit
+                    if (g->look_flips == 0 && elapsed >= 500) { g->s.dir ^= 1; g->look_flips = 1; }
+                    if (g->look_flips == 1 && elapsed >= 1200) { g->s.dir ^= 1; g->look_flips = 2; }
+                }
+            }
+            if (stop || g->timer_ms <= dt) {
+                if (g->s.anim == GNOME_LOOK && g->look_flips == 1) g->s.dir ^= 1; // never left facing the wrong way
+                g->look_flips = 0;
+                g->timer_ms   = 0;
+                g->s.height   = 0;
+                g->s.anim     = GNOME_WALK;
             } else {
                 g->timer_ms = (uint16_t)(g->timer_ms - dt);
             }
             if (g->s.anim != GNOME_WALK) return;
             break;
+        }
         default:
             break;
     }
@@ -311,7 +356,7 @@ void gnome_sim_step(gnome_sim_t *g, uint16_t dt, uint8_t layer, uint8_t flags) {
     if (!run) {
         int mid_l = g->screen_w / 2, mid_r = g->world_w - g->screen_w / 2;
         int x     = g->s.x;
-        if (!(g->waved & 1) && x >= mid_l - 1 && x <= mid_l + 1) { g->waved |= 1; g->s.anim = GNOME_WAVE; g->timer_ms = 1400; }
-        if (g->screens == 2 && !(g->waved & 2) && x >= mid_r - 1 && x <= mid_r + 1) { g->waved |= 2; g->s.anim = GNOME_WAVE; g->timer_ms = 1400; }
+        if (!(g->waved & 1) && x >= mid_l - 1 && x <= mid_l + 1) { g->waved |= 1; start_gesture(g); }
+        if (g->screens == 2 && !(g->waved & 2) && x >= mid_r - 1 && x <= mid_r + 1) { g->waved |= 2; start_gesture(g); }
     }
 }

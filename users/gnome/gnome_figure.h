@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "gnome.h"
@@ -33,6 +34,7 @@ enum gnome_ink {
     INK_FLAME,
     INK_EXCLAIM,    // the "!" of a gnome woken up
     INK_Z,          // a z of his sleep
+    INK_BALL,       // a snowball he juggles
     INK_COUNT
 };
 
@@ -40,6 +42,9 @@ enum gnome_ink {
 // pass (the outline round the figure, for a screen that wants one) and 1 for the second (the pixels themselves); the figure is drawn in both
 // passes, in the same order.
 typedef void (*gnome_fig_put_fn)(int x, int y, uint8_t ink, int pass);
+
+// Whether he carries his lantern now: Caps Lock is on and he has a hand free (not while he dances, cheers, yawns or juggles, nor asleep).
+bool gnome_figure_lantern(const gnome_state_t *s);
 
 // Draws the gnome as the state describes him (his pose, direction, height above the ground, lantern while Caps Lock is on).
 void gnome_figure_draw(const gnome_state_t *s, int gx, int gy, gnome_fig_put_fn put);

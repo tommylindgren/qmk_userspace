@@ -50,7 +50,7 @@ static const uint16_t ink_col[INK_COUNT] = {
     [INK_BUCKLE] = C(255, 212, 66),   [INK_BEARD] = C(250, 250, 254),    [INK_FACE] = C(250, 208, 178), [INK_NOSE] = C(238, 150, 130),     [INK_EYE] = C(24, 24, 34),
     [INK_MOUTH] = C(186, 194, 212),   [INK_HAT] = C(212, 34, 46),        [INK_BAND] = C(255, 204, 64),  [INK_SLEEVE] = C(52, 100, 198),     [INK_ARMEDGE] = C(28, 58, 132),
     [INK_MITTEN] = C(250, 250, 255),  [INK_LANTERN] = C(206, 144, 44),   [INK_LANTERN_GLASS] = C(70, 48, 26), [INK_FLAME] = C(255, 232, 120), [INK_EXCLAIM] = C(255, 232, 80),
-    [INK_Z] = C(190, 212, 255),
+    [INK_Z] = C(190, 212, 255),       [INK_BALL] = C(214, 232, 255),
 };
 
 // ---- drawing into a rectangle ---------------------------------------------------------------------------
@@ -137,6 +137,20 @@ static const uint8_t *letter5x7(char ch) {
         case 'U': return U;
         default: return 0;
     }
+}
+
+// The modifiers' tags: on a Mac Shift, Control, Option and Command (⇧ ⌃ ⌥ ⌘), drawn as five-by-seven glyphs; with GNOME_PC_LABELS the letters S, C, A, G.
+static const uint8_t mod_symbol[4][7] = {
+    {0x04, 0x0A, 0x11, 0x1B, 0x0A, 0x0A, 0x0E}, // ⇧ a hollow arrow up
+    {0x00, 0x00, 0x04, 0x0A, 0x11, 0x00, 0x00}, // ⌃ a caret
+    {0x1B, 0x08, 0x04, 0x04, 0x02, 0x03, 0x00}, // ⌥ a stroke between two bars
+    {0x0A, 0x1F, 0x0A, 0x0A, 0x1F, 0x0A, 0x00}, // ⌘ a square with loops at its corners
+};
+
+static void rows5x7(const uint8_t *g, int x, int y, int sc, uint16_t c) {
+    for (int r = 0; r < 7; r++)
+        for (int k = 0; k < 5; k++)
+            if (g[r] & (16 >> k)) frect(x + k * sc, y + r * sc, x + k * sc + sc - 1, y + r * sc + sc - 1, c);
 }
 
 static void text5x7(const char *str, int x, int y, int sc, uint16_t c) {
@@ -325,7 +339,7 @@ static void draw_gnome(const gnome_state_t *s) {
     // his shadow on the snow, smaller the higher he jumps
     int sh = 14 - s->height / 2;
     fellipse(fx, GNOME_TFT_GROUND + 3, sh, 3, C(170, 186, 218));
-    if ((s->flags & GNOME_F_CAPS) && s->anim != GNOME_SLEEP) glow(fx - dsign * 5 * GNOME_TFT_SCALE, (gy - 5) * GNOME_TFT_SCALE, 26, C(255, 196, 80));
+    if (gnome_figure_lantern(s)) glow(fx - dsign * 5 * GNOME_TFT_SCALE, (gy - 5) * GNOME_TFT_SCALE, 26, C(255, 196, 80));
     gnome_figure_draw(s, s->x, gy, fig_put_tft);
 }
 
@@ -345,19 +359,22 @@ static void draw_badge(const gnome_state_t *s) {
 }
 
 static void draw_tags(const gnome_state_t *s) {
+#ifdef GNOME_PC_LABELS
     static const char *const mod_text[4] = {"S", "C", "A", "G"};
+#endif
     static const uint8_t     mod_flag[4] = {GNOME_F_SHIFT, GNOME_F_CTRL, GNOME_F_ALT, GNOME_F_GUI};
     static const uint16_t    mod_col[4]  = {C(255, 156, 44), C(64, 204, 255), C(236, 96, 206), C(116, 224, 104)};
     if (touches(66, 6, 126, 62)) {
         for (int i = 0; i < 4; i++) {
             int x0 = 68 + (i & 1) * 29, y0 = 6 + (i >> 1) * 30;
-            if (s->flags & mod_flag[i]) {
-                rrect(x0, y0, x0 + 26, y0 + 25, 6, mod_col[i]);
-                text5x7(mod_text[i], x0 + 6, y0 + 2, 3, C(10, 12, 30));
-            } else {
-                rrect(x0, y0, x0 + 26, y0 + 25, 6, C(26, 30, 52));
-                text5x7(mod_text[i], x0 + 6, y0 + 2, 3, C(60, 68, 104));
-            }
+            bool     on  = (s->flags & mod_flag[i]) != 0;
+            uint16_t ink = on ? C(10, 12, 30) : C(60, 68, 104);
+            rrect(x0, y0, x0 + 26, y0 + 25, 6, on ? mod_col[i] : C(26, 30, 52));
+#ifdef GNOME_PC_LABELS
+            text5x7(mod_text[i], x0 + 6, y0 + 2, 3, ink);
+#else
+            rows5x7(mod_symbol[i], x0 + 6, y0 + 2, 3, ink);
+#endif
         }
     }
     // the locks, in the strip at the bottom: Caps Lock, Num Lock, Scroll Lock

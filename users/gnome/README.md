@@ -5,7 +5,7 @@ screen, and back. He reacts to what you do:
 
 | What you do | What he does |
 |---|---|
-| nothing | walks, waves where he passes the middle of a screen |
+| nothing | walks; in the middle of a screen he makes a gesture: waves, tips his hat, bows, dances, cheers with a hop, yawns and stretches, turns to look the other way and back, or juggles three snowballs (one after the other, in an order that jumps about) |
 | type | runs, the harder the faster |
 | turn an encoder | jumps |
 | change layer | stops and waves; the layer (0 to 7) is on a sign at the top |
@@ -40,7 +40,7 @@ Needs `OLED_ENABLE` and a split keyboard whose OLEDs are 32 x 128 after rotation
 
 `gnome_tft.c` draws the same gnome in colour, three times the size, on the 135 x 240 TFT of the Halcyon display module (the Elora): a snowy forest at night, with
 the layer on a big badge, a wrapped present with the layer's number that drops from the sky and lands beside him when you go to a layer above the first (and goes
-in a puff when you come back), the held modifiers as lit tags (S C A G) and Caps, Num and Scroll Lock as lit tags in a strip at the bottom. It is one screen, so
+in a puff when you come back), the held modifiers as lit tags (Shift, Control, Option and Command as ⇧ ⌃ ⌥ ⌘; the letters S C A G with `GNOME_PC_LABELS`) and Caps, Num and Scroll Lock as lit tags in a strip at the bottom. It is one screen, so
 he walks out of it and back in. It draws into the Quantum Painter surface a rectangle at a time and only what moves, so the screen is not sent whole. The keymap
 side is `gnome_elora.c` in `keyboards/splitkb/halcyon/elora/keymaps/vial_layer_colours` (its README says how it is built).
 
