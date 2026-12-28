@@ -30,8 +30,21 @@ pair with Liatris controllers, QMK as of vial-qmk (December 2026).
    #define SPLIT_TRANSACTION_IDS_USER GNOME_SYNC
    ```
 
+If only one half has an OLED, say so in the keymap's `config.h` with `#define GNOME_SCREENS 1`: he then walks out of the one screen and back in, and never wanders
+over to a half that is not there. The default is `GNOME_SCREENS 2`, one screen on each half.
+
 Needs `OLED_ENABLE` and a split keyboard whose OLEDs are 32 x 128 after rotation. The keymap must not define `process_record_user` or `oled_task_user` itself
 (the gnome does, to see keys and to draw; the keyboard's own `oled_task_kb` stops drawing its status screen when `oled_task_user` returns false).
+
+## On a colour screen (the Halcyon display module)
+
+`gnome_tft.c` draws the same gnome in colour, three times the size, on the 135 x 240 TFT of the Halcyon display module (the Elora): a snowy forest at night, with
+the layer on a big badge, a wrapped present with the layer's number that drops from the sky and lands beside him when you go to a layer above the first (and goes
+in a puff when you come back), the held modifiers as lit tags (S C A G) and Caps, Num and Scroll Lock as lit tags in a strip at the bottom. It is one screen, so
+he walks out of it and back in. It draws into the Quantum Painter surface a rectangle at a time and only what moves, so the screen is not sent whole. The keymap
+side is `gnome_elora.c` in `keyboards/splitkb/halcyon/elora/keymaps/vial_layer_colours` (its README says how it is built).
+
+The figure is drawn once, in `gnome_figure.c`, and each screen decides what a pixel of him is: lit, carved or dithered on a 1-bit OLED, a colour on the TFT.
 
 ## How it works
 
@@ -39,7 +52,8 @@ Needs `OLED_ENABLE` and a split keyboard whose OLEDs are 32 x 128 after rotation
 `gnome_oled.c` is the QMK side: the master runs the simulation (it sees every key of both halves) and sends the eight-byte state to the other half about
 fifteen times a second; each half draws its own screen from it.
 
-`preview/` runs the same code on a computer, to look at him before flashing:
+`preview/` runs the same code on a computer, to look at him before flashing (and `tft_check.c` runs the colour screen for minutes of made-up use, comparing the
+rectangles it draws with a full picture every frame; `regress.c` does the same for the OLED's pictures):
 
 ```
 cd preview
