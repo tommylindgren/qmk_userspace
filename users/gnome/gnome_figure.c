@@ -6,12 +6,21 @@
 
 typedef struct {
     int gx, gy, d; // feet x, ground row, facing: +1 right, -1 left
+    int shear, drop; // a bow: what is above the hips leans forwards (shear) and sinks (drop), the more the higher it is; at the head, so many pixels
 } pose_t;
 
 static gnome_fig_put_fn F_put;
 static int              F_pass;
 
+#define HIPS 6    // the row of his hips: above it a bow bends him
+#define TORSO 22  // from the hips to the tip of the hat, about
+
 static void gp(const pose_t *p, int dx, int dy, uint8_t ink) { // in the gnome's own axes: dx forwards, dy up
+    int h = dy - HIPS;
+    if (h > 0 && (p->shear || p->drop)) {
+        dx += p->shear * h / TORSO;
+        dy -= p->drop * h / TORSO;
+    }
     F_put(p->gx + p->d * dx, p->gy - dy, ink, F_pass);
 }
 
@@ -47,7 +56,9 @@ bool gnome_figure_lantern(const gnome_state_t *s) {
 
 static int pick(const int8_t *table, int n, int i) { return table[i < 0 ? 0 : (i >= n ? n - 1 : i)]; }
 
-static void draw_standing(const pose_t *p, const gnome_state_t *s, int phase, bool run, bool lantern, bool wave, bool startle) {
+static void draw_standing(const pose_t *p0, const gnome_state_t *s, int phase, bool run, bool lantern, bool wave, bool startle) {
+    pose_t pb = *p0; // a copy, so that a bow can bend it
+    const pose_t *p = &pb;
     static const int8_t swing[4] = {0, 3, 0, -3};
     static const int8_t sway[4]  = {0, 1, 0, -1};
     const int            gest    = s->anim;
@@ -80,11 +91,10 @@ static void draw_standing(const pose_t *p, const gnome_state_t *s, int phase, bo
             mitten_f = t >= 1 && t <= 5;
             break;
         }
-        case GNOME_BOW: { // forward and down, and up again
-            static const int8_t ln[7] = {0, 1, 3, 3, 3, 1, 0}, bb[7] = {0, 0, -2, -3, -2, 0, 0};
-            lean += pick(ln, 7, t);
-            bob += pick(bb, 7, t);
-            if (t >= 2 && t <= 4) { fhx = 6; fhy = 8; }
+        case GNOME_BOW: { // the upper body tips forward from the hips and comes up again; the legs stay
+            static const int8_t sh[7] = {0, 2, 6, 8, 6, 2, 0}, dr[7] = {0, 1, 3, 5, 3, 1, 0};
+            pb.shear = pick(sh, 7, t);
+            pb.drop  = pick(dr, 7, t);
             break;
         }
         case GNOME_DANCE: // a hop on every tick, the arms up in turn
@@ -220,9 +230,11 @@ static void draw_sleeping(const pose_t *p, const gnome_state_t *s) { // lying on
 
 void gnome_figure_draw(const gnome_state_t *s, int gx, int gy, gnome_fig_put_fn put) {
     pose_t p;
-    p.gx  = gx;
-    p.gy  = gy;
-    p.d   = s->dir ? -1 : 1;
+    p.gx    = gx;
+    p.gy    = gy;
+    p.d     = s->dir ? -1 : 1;
+    p.shear = 0;
+    p.drop  = 0;
     F_put = put;
     for (int pass = 0; pass < 2; pass++) {
         F_pass   = pass;
