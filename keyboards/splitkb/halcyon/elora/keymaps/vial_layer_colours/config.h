@@ -41,5 +41,5 @@
 #define LC_EEPROM_SIZE 512
 #define DYNAMIC_KEYMAP_EEPROM_MAX_ADDR (TOTAL_EEPROM_BYTE_COUNT - 1 - LC_EEPROM_SIZE)
 
-// One extra split transaction: the half with USB sends each change on to the other half.
-#define SPLIT_TRANSACTION_IDS_USER LAYER_COLOURS_SYNC
+// The extra split transactions: layer colours (the half with USB sends each change on to the other half) and the gnome's state (users/gnome).
+#define SPLIT_TRANSACTION_IDS_USER LAYER_COLOURS_SYNC, GNOME_SYNC

@@ -52,6 +52,18 @@ answers `0xFF`. Sub-commands: information, palette (read, write), a layer's tabl
 LED map and the LEDs' flags (read). The wire format is written in the Nazg repository, in
 `docs/research_material/layer-colours.md`.
 
+## The gnome on the display
+
+With the display module on a half, a little gnome walks through a snowy forest on its colour screen (`users/gnome`, its own README says what he does): he walks, waves,
+runs when you type, jumps at an encoder turn, sleeps when you stop and carries a lantern while Caps Lock is on. The screen also shows the layer on a big badge, a
+wrapped present with the layer's number that drops from the sky when you go to a layer above the first (and goes in a puff when you leave it), the held
+modifiers as lit tags and Caps, Num and Scroll Lock in a strip at the bottom. It takes the place of the module's own screen (the layer number and the locks).
+Layer colours are untouched: the command, the table and the lighting are as before.
+
+`users/gnome` is its own folder, taken in by its path (the keymap's `USER_NAME` is `halcyon_modules` already), so the build needs `QMK_USERSPACE` set to this
+repository, as `qmk compile` does. `-e GNOME=no` leaves the gnome out and the module's own screen stays. The half without the display (the Cirque half) runs the
+gnome's simulation when it has USB and sends his state over, but draws nothing. With a display on both halves the second keeps the module's own picture.
+
 ## Status
 
 Seen working on an Elora with a display on the left half and a Cirque trackpad on the right: the colours set from
