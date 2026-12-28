@@ -26,6 +26,14 @@ static gnome_tft_t      tft;
 
 #define GNOME_FRAME_MS 66
 
+// What display_module_housekeeping_task_user returns when it has nothing to draw this time. The module draws its own screen (the layer number, Caps, Num,
+// Scroll) whenever it gets true back, on top of ours, so on the display half it must always be false; elsewhere nobody draws and it does not matter.
+#ifdef HLC_TFT_DISPLAY
+#    define GNOME_LEAVE_TO_MODULE false
+#else
+#    define GNOME_LEAVE_TO_MODULE true
+#endif
+
 static gnome_sim_t   sim;   // the master's
 static gnome_state_t shown; // what the display half draws
 static bool          started    = false;
@@ -53,10 +61,10 @@ bool display_module_housekeeping_task_user(bool second_display) {
         gnome_tft_init(&tft);
 #endif
         last_frame = timer_read32();
-        return true;
+        return GNOME_LEAVE_TO_MODULE;
     }
     const uint32_t now = timer_read32();
-    if (now - last_frame < GNOME_FRAME_MS) return true;
+    if (now - last_frame < GNOME_FRAME_MS) return GNOME_LEAVE_TO_MODULE;
     uint16_t dt = (uint16_t)(now - last_frame > 250 ? 250 : now - last_frame);
     last_frame  = now;
 
